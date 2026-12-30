@@ -24,7 +24,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - name: Check Markdown, workflows and whitespace
+      - name: Check shell scripts, Markdown, workflows and whitespace
         run: |
           tools=$(mktemp -d)
           curl -fsSL --retry 3 https://github.com/doggy8088/markdown-fixer/releases/download/v0.2.0/markdown-fixer-0.2.0-x86_64-unknown-linux-gnu.tar.gz -o "$tools/fixer.tar.gz"
@@ -35,12 +35,12 @@ jobs:
           gzip -d "$tools/mhtml.gz"
           chmod +x "$tools/mhtml"
           fixer=$(find "$tools" -name markdown-fixer -type f -print -quit)
-          "$fixer" --check README.md AGENTS.md CLAUDE.md
-          for document in README.md AGENTS.md CLAUDE.md; do
-            "$tools/mhtml" "$document" "$tools/$document.html" --no-config --check
-          done
+          GOBIN="$tools" go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+          PATH="$tools:$(dirname "$fixer"):$PATH"
+          make lint
+          make fmt
+          git diff --exit-code
           git diff --check HEAD^ HEAD
-          go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
 
   unix:
     if: ${{ !inputs.website_only }}
@@ -55,6 +55,8 @@ jobs:
         with:
           persist-credentials: false
       - run: sh tests/test.sh
+      - name: Test Make targets in a disposable clone
+        run: sh tests/make.sh
       - name: Exercise both installers with a real terminal
         run: python3 tests/prompts.py
       - name: Install the public Git clone and ZIP as a new user
@@ -86,7 +88,6 @@ jobs:
       - name: Check X11 and Wayland clipboards
         if: runner.os == 'Linux'
         run: |
-          shellcheck getpath install.sh tests/test.sh
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends xvfb xauth xclip xsel sway wl-clipboard
           xvfb-run -a sh -eu <<'SH'
@@ -139,6 +140,16 @@ jobs:
           persist-credentials: false
       - name: Check paths and installer
         run: ./tests/test.ps1
+      - name: Test Make targets in Git Bash
+        if: matrix.shell == 'pwsh'
+        shell: bash
+        run: |
+          # Use the UTF-8 MSYS2 build in Git Bash, independent of the active Windows code page.
+          tools=$(mktemp -d)
+          curl -fsSL --retry 3 https://mirror.msys2.org/msys/x86_64/make-4.4.1-3-x86_64.pkg.tar.zst -o "$tools/make.zst"
+          echo "af0bdba17f06fe037f0194069adaa31a8fe45f1a11381501896aea1fae37bd5d  $tools/make.zst" | sha256sum --check
+          zstd -dc "$tools/make.zst" | tar -xf - -C "$tools" usr/bin/make.exe
+          PATH="$tools/usr/bin:$PATH" PYTHON=python sh tests/make.sh
       - name: Install and remove the public Git clone and ZIP
         if: inputs.published
         run: |
@@ -241,7 +252,7 @@ jobs:
       - name: Start an isolated preview
         if: ${{ !inputs.published }}
         run: |
-          python3 -m http.server 4173 --bind 127.0.0.1 --directory docs > "$RUNNER_TEMP/http.log" 2>&1 &
+          make dev > "$RUNNER_TEMP/http.log" 2>&1 &
           curl --retry 5 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:4173/ -o /dev/null
       - name: Check layouts, accessibility, copy, navigation, themes and assets
         run: node tests/site.cjs

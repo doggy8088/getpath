@@ -117,9 +117,36 @@ Linux 可用 `echo "$XDG_SESSION_TYPE"` 確認桌面類型。Ubuntu 和 Debian �
 
 * * *
 
+## 常用開發指令
+
+在專案根目錄執行 `make` 或 `make help` 即可查看指令。這些捷徑使用 GNU Make、`sh` 與 `awk`。一般安裝可以直接用前面的安裝程式，不需要 Make。
+
+Windows 的 Git Bash 建議搭配 [MSYS2 版 GNU Make](https://packages.msys2.org/packages/make)，部分原生 Windows 版 `make.exe` 會把中文檔名轉成問號。原生 PowerShell 版請用 `install.ps1` 安裝。
+
+| 指令 | 用途 |
+| --- | --- |
+| `make install` | 安裝 Shell 版，互動詢問是否啟用 `gp`。指定 `GP=yes` 或 `GP=no` 可略過詢問。 |
+| `make uninstall` | 移除 Shell 版。若安裝時指定 `BIN_DIR="$HOME/bin"`，移除時也要指定相同目錄。 |
+| `make run FILE="會議紀錄 12 月.md"` | 直接執行專案內的腳本，印出並複製路徑。省略 `FILE` 時使用目前目錄。 |
+| `make dev` | 用 Python 3 在 <http://127.0.0.1:4173/> 預覽網站。可指定 `PORT=8080` 或 `PYTHON=python`，按 Ctrl+C 停止。 |
+| `make build` | 用 Git 將目前提交的兩版 CLI、安裝程式、README 和授權打包成 `dist/getpath-cli.zip`，不含未提交的變更。 |
+| `make clean` | 只刪除上述 ZIP 檔。 |
+| `make lint` | 用 [ShellCheck](https://www.shellcheck.net/)、[actionlint](https://github.com/rhysd/actionlint)、[markdown-fixer](https://github.com/doggy8088/markdown-fixer) 和 [mhtml](https://github.com/doggy8088/mhtml) 檢查程式與文件。 |
+| `make fmt` | 用 `markdown-fixer` 修正 `README.md`、`AGENTS.md` 和 `CLAUDE.md` 的格式。 |
+
+* * *
+
 ## 測試
 
-開啟 GitHub Actions 的[跨平台測試](https://github.com/doggy8088/getpath/actions/workflows/test.yml)，選擇 **Run workflow**。測試在 GitHub 提供的隔離環境執行，涵蓋參數、特殊檔名、安裝提示、別名衝突、更新、移除與實際貼回的文字。
+**測試在 GitHub Actions 的隔離環境執行。** 使用已登入且有權啟動工作流程的 [GitHub CLI](https://cli.github.com/)，在 Git 儲存庫內執行以下指令。預設測試遠端 `main`，可用 `make test REF=分支名稱` 指定已推送的分支。Make 會印出該次執行的連結、等待結束，測試失敗時回傳非零結束碼。
+
+| 指令 | 測試範圍 |
+| --- | --- |
+| `make test` | 跨平台 CLI、安裝提示、別名衝突、更新、移除、剪貼簿、網站預覽與原始碼檢查。 |
+| `make test-site` | 只執行網站預覽與原始碼檢查。 |
+| `make test-live` | 執行跨平台測試，另從公開儲存庫與 ZIP 安裝，並比對正式網站和指定提交的網站檔案。 |
+
+也可開啟 GitHub Actions 的[跨平台測試](https://github.com/doggy8088/getpath/actions/workflows/test.yml)，選擇 **Run workflow**。
 
 ### 網站與部署
 

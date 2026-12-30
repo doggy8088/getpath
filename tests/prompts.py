@@ -47,6 +47,10 @@ for answer in ("", "n", "y", "YES"):
             result = subprocess.check_output([gp, "-n", "."], text=True)
             assert result == str(Path.cwd()) + "\n"
 
+        reply(["make", "install", f"BIN_DIR={home}/make bin"], home, answer)
+        assert (home / "make bin/getpath").is_file()
+        assert (home / "make bin/gp").is_symlink() == accepted
+
         script = """
         $ErrorActionPreference = 'Stop'
         $PROFILE = [pscustomobject]@{ CurrentUserAllHosts = "$HOME/profile.ps1" }
