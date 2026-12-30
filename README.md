@@ -2,6 +2,8 @@
 
 在終端機輸入 `getpath` 和檔名，就能**印出絕對路徑並複製到剪貼簿**。檔案和資料夾都適用，貼上時不會多一個換行。
 
+[前往 getpath 網站](https://gp.gh.miniasp.com/)選擇作業系統，複製安裝指令或查看使用範例。
+
 例如，你在 `/Users/mei/work` 裡執行以下指令。
 
 ```sh
@@ -118,3 +120,15 @@ Linux 可用 `echo "$XDG_SESSION_TYPE"` 確認桌面類型。Ubuntu 和 Debian �
 ## 測試
 
 開啟 GitHub Actions 的[跨平台測試](https://github.com/doggy8088/getpath/actions/workflows/test.yml)，選擇 **Run workflow**。測試在 GitHub 提供的隔離環境執行，涵蓋參數、特殊檔名、安裝提示、別名衝突、更新、移除與實際貼回的文字。
+
+### 網站與部署
+
+網站使用原生 HTML、CSS 與 JavaScript，不需要建置。原始檔位於 `docs/`，GitHub Pages 從 `main` 的 `/docs` 發布到 [gp.gh.miniasp.com](https://gp.gh.miniasp.com/)。自訂網域記錄在 `docs/CNAME`。
+
+GitHub Actions 在隔離的執行器中以 `python3 -m http.server 4173 --bind 127.0.0.1 --directory docs` 啟動預覽，並用 Playwright 測試 Chromium、Firefox 與 WebKit。選用正式站檢查時，還會檢查 DNS、HTTPS 轉址與已部署的檔案。網站只示範指令，無法讀取訪客電腦上的絕對路徑。
+
+* * *
+
+## 授權
+
+© 2026 [Will 保哥](https://blog.miniasp.com/)。本專案採用 [MIT 授權](LICENSE)。

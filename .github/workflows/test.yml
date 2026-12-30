@@ -1,6 +1,16 @@
 name: Cross-platform tests
 
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      website_only:
+        description: Only run website and source checks
+        type: boolean
+        default: false
+      published:
+        description: Verify the live custom domain instead of a preview
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -33,6 +43,7 @@ jobs:
           go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
 
   unix:
+    if: ${{ !inputs.website_only }}
     strategy:
       fail-fast: false
       matrix:
@@ -46,6 +57,24 @@ jobs:
       - run: sh tests/test.sh
       - name: Exercise both installers with a real terminal
         run: python3 tests/prompts.py
+      - name: Install the public Git clone and ZIP as a new user
+        if: inputs.published
+        shell: bash
+        run: |
+          export HOME="$RUNNER_TEMP/new user"
+          mkdir -p "$HOME"
+          cd "$HOME"
+          git clone https://github.com/doggy8088/getpath.git &&
+            sh getpath/install.sh --with-gp
+          export PATH="$HOME/.local/bin:$PATH"
+          test "$(gp -n getpath/README.md)" = "$(pwd -P)/getpath/README.md"
+          curl --retry 3 -fsSL https://github.com/doggy8088/getpath/archive/refs/heads/main.zip -o release.zip
+          unzip -q release.zip
+          cmp getpath/getpath getpath-main/getpath
+          sh getpath-main/install.sh --no-gp
+          getpath --help
+          sh getpath-main/install.sh --uninstall
+          test ! -e .local/bin/getpath && test ! -L .local/bin/gp
       - name: Check the macOS pasteboard
         if: runner.os == 'macOS'
         run: |
@@ -94,6 +123,7 @@ jobs:
           cmp expected actual
 
   windows:
+    if: ${{ !inputs.website_only }}
     strategy:
       fail-fast: false
       matrix:
@@ -109,6 +139,15 @@ jobs:
           persist-credentials: false
       - name: Check paths and installer
         run: ./tests/test.ps1
+      - name: Install and remove a fresh public clone
+        if: inputs.published
+        run: |
+          $PROFILE = [pscustomobject]@{ CurrentUserAllHosts = "$env:RUNNER_TEMP\fresh-profile.ps1" }
+          Set-Location $env:RUNNER_TEMP
+          git clone https://github.com/doggy8088/getpath.git
+          if ($LASTEXITCODE -eq 0) { .\getpath\install.ps1 -WithGp } else { throw 'Clone failed' }
+          if ((gp -n getpath\README.md) -cne (Join-Path $PWD 'getpath\README.md')) { throw 'Wrong path' }
+          .\getpath\install.ps1 -Uninstall
       - name: Check default install, PATH and Windows clipboard
         run: |
           $before = [Environment]::GetEnvironmentVariable('Path', 'User')
@@ -160,3 +199,40 @@ jobs:
           if ($LASTEXITCODE) { throw 'WSL import failed' }
           wsl.exe -d getpath --cd "$PWD" --exec sh -ec 'sh install.sh --with-gp && touch "/tmp/中文 wsl" && "$HOME/.local/bin/gp" "/tmp/中文 wsl"'
           if ($LASTEXITCODE -or (Get-Clipboard -Raw) -cne '/tmp/中文 wsl') { throw 'WSL clipboard mismatch' }
+
+  website:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Prepare browser engines
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+          npm install --no-save --no-package-lock --ignore-scripts playwright@1.66.1 axe-core@4.14.1
+          npx playwright install --with-deps chromium firefox webkit
+      - name: Verify public DNS, certificate, redirects and release
+        if: inputs.published
+        run: |
+          dig +short CNAME gp.gh.miniasp.com | grep -Fx doggy8088.github.io.
+          test "$(curl -sSo /dev/null -w '%{redirect_url}' http://gp.gh.miniasp.com/)" = https://gp.gh.miniasp.com/
+          curl -fsS --tlsv1.2 https://gp.gh.miniasp.com/ -o "$RUNNER_TEMP/index.html"
+          cmp docs/index.html "$RUNNER_TEMP/index.html"
+          echo 'SITE_URL=https://gp.gh.miniasp.com/' >> "$GITHUB_ENV"
+      - name: Start an isolated preview
+        if: ${{ !inputs.published }}
+        run: |
+          python3 -m http.server 4173 --bind 127.0.0.1 --directory docs > "$RUNNER_TEMP/http.log" 2>&1 &
+          curl --retry 5 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:4173/ -o /dev/null
+      - name: Check layouts, accessibility, copy, navigation, themes and assets
+        run: node tests/site.cjs
+      - name: Save screenshots from the isolated browser
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: getpath-screenshots
+          path: screenshots
+          retention-days: 7
+          if-no-files-found: error

@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>getpath | 一行指令，複製檔案或資料夾的絕對路徑</title>
+  <meta name="description" content="用 getpath 在終端機取得絕對路徑並複製到剪貼簿。支援 macOS、Linux、Windows、WSL 和 Git Bash。選擇你的系統，複製安裝指令，查看 gp 別名與實用範例。">
+  <meta name="robots" content="index, follow">
+  <meta name="theme-color" content="#7ed2ff">
+  <meta name="color-scheme" content="light dark">
+  <link rel="canonical" href="https://gp.gh.miniasp.com/">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="zh_TW">
+  <meta property="og:site_name" content="getpath">
+  <meta property="og:title" content="getpath | 一行指令，複製絕對路徑">
+  <meta property="og:description" content="把檔案或資料夾的完整路徑從終端機複製到剪貼簿。適用於 macOS、Linux、Windows 與 WSL。">
+  <meta property="og:url" content="https://gp.gh.miniasp.com/">
+  <meta property="og:image" content="https://gp.gh.miniasp.com/assets/getpath.jpg">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="getpath 像素字標，背著背包的狐狸和黃色資料夾站在山徑旁。">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="getpath | 一行指令，複製絕對路徑">
+  <meta name="twitter:description" content="在 macOS、Linux 或 Windows 終端機取得檔案或資料夾的絕對路徑。">
+  <meta name="twitter:image" content="https://gp.gh.miniasp.com/assets/getpath.jpg">
+  <meta name="twitter:image:alt" content="getpath 像素字標、山徑旁的狐狸與黃色資料夾。">
+  <link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
+  <link rel="icon" type="image/png" sizes="16x16" href="icons/icon-16.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">
+  <link rel="icon" type="image/png" sizes="48x48" href="icons/icon-48.png">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
+  <link rel="manifest" href="site.webmanifest">
+  <script>
+    (() => {
+      let theme;
+      try { theme = localStorage.getItem('getpath-theme'); }
+      catch { /* Storage is optional in private browsing. */ }
+      if (theme !== 'light' && theme !== 'dark') {
+        theme = window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      }
+      document.documentElement.dataset.theme = theme;
+      document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#02092c' : '#7ed2ff';
+    })();
+  </script>
+  <link rel="stylesheet" href="assets/site.css">
+  <script src="assets/site.js" defer></script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "getpath",
+    "url": "https://gp.gh.miniasp.com/",
+    "description": "在終端機顯示檔案或資料夾的絕對路徑並複製到剪貼簿。",
+    "applicationCategory": "DeveloperApplication",
+    "operatingSystem": ["macOS", "Linux", "Windows"],
+    "inLanguage": "zh-TW",
+    "isAccessibleForFree": true,
+    "license": "https://github.com/doggy8088/getpath/blob/main/LICENSE",
+    "downloadUrl": "https://github.com/doggy8088/getpath/archive/refs/heads/main.zip",
+    "image": "https://gp.gh.miniasp.com/assets/getpath.jpg",
+    "author": {
+      "@type": "Person",
+      "name": "Will 保哥",
+      "url": "https://blog.miniasp.com/",
+      "sameAs": ["https://blog.miniasp.com/", "https://github.com/doggy8088"]
+    }
+  }
+  </script>
+</head>
+<body>
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="copy-icon" viewBox="0 0 24 24">
+      <rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h1"/>
+    </symbol>
+    <symbol id="check-icon" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 19 18 6M6 6h12v12"/></symbol>
+  </svg>
+  <a class="skip" href="#install">跳到安裝指令</a>
+  <header id="top">
+    <nav aria-label="主選單">
+      <a class="brand" href="#top"><img src="icons/icon-192.png" width="42" height="42" alt="">getpath</a>
+      <button id="menu-button" class="icon-button" aria-label="開啟選單" aria-expanded="false" aria-controls="menu" type="button">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <div class="menu" id="menu">
+        <a href="#install">快速安裝</a>
+        <a href="#examples">使用範例</a>
+        <a href="#faq">常見問題</a>
+      </div>
+      <div class="tools">
+        <a class="github" href="https://github.com/doggy8088/getpath" aria-label="GitHub 原始碼">
+          <svg class="filled" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .6a11.7 11.7 0 0 0-3.7 22.8c.6.1.8-.3.8-.6v-2.3c-3.3.7-4-1.4-4-1.4-.5-1.4-1.3-1.7-1.3-1.7-1.1-.8.1-.8.1-.8 1.2.1 1.8 1.2 1.8 1.2 1.1 1.9 2.8 1.4 3.5 1.1.1-.8.4-1.3.8-1.5-2.6-.3-5.4-1.3-5.4-5.8 0-1.3.5-2.4 1.2-3.2-.1-.3-.5-1.5.1-3.2 0 0 1-.4 3.3 1.2a11.4 11.4 0 0 1 5.9 0c2.2-1.6 3.2-1.2 3.2-1.2.7 1.7.3 2.9.2 3.2.7.8 1.2 1.9 1.2 3.2 0 4.5-2.8 5.5-5.4 5.8.4.4.8 1.1.8 2.2v3.2c0 .3.2.7.8.6A11.7 11.7 0 0 0 12 .6Z"/></svg>
+          <span>GitHub</span>
+        </a>
+        <button type="button" class="icon-button" id="theme" aria-label="切換深色模式" aria-pressed="false">
+          <svg class="moon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20.5 14.4a9 9 0 0 1-10.9-11A8.9 8.9 0 1 0 20.5 14.4Z"/></svg>
+          <svg class="sun" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.3"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg>
+        </button>
+      </div>
+    </nav>
+  </header>
+  <main>
+    <section class="summit" aria-labelledby="title">
+      <div class="landscape" aria-hidden="true"></div>
+      <div class="pitch">
+        <h1 id="title">
+          <span class="sr-only">getpath</span>
+          <svg viewBox="0 0 66 15" aria-hidden="true" class="wordmark" fill-rule="evenodd">
+            <path d="M1 3h8v11H8v1H1v-2h5v-1H1v-1H0V4h1zm2 3v3h3V6z"/>
+            <path d="M11 3h7v1h1v5h-6v1h5v2h-7v-1h-1V4h1zm2 2v2h3V5z"/>
+            <path id="letter-t" d="M22 0h3v3h3v3h-3v3h3v3h-5v-1h-1V6h-2V3h2z"/>
+            <path d="M29 3h8v1h1v7h-1v1h-5v3h-3zm3 3v3h3V6z"/>
+            <path d="M40 3h7v1h1v8h-7v-1h-2V7h1V6h5V5h-5zm2 5v2h3V8z"/>
+            <use href="#letter-t" x="29"/>
+            <path d="M58 0h3v3h4v1h1v8h-3V6h-2v6h-3z"/>
+          </svg>
+        </h1>
+        <p>一行指令，複製檔案或資料夾的絕對路徑。</p>
+        <a href="#install" class="primary">
+          <svg class="filled" aria-hidden="true" viewBox="0 0 24 24"><path d="M10 2h4v9h2V9h3v4h-2v2h-2v2h-2v2h-2v-2H9v-2H7v-2H5V9h3v2h2zM2 17h3v3h14v-3h3v6H2z"/></svg>
+          安裝 getpath
+        </a>
+      </div>
+    </section>
+    <section id="install" class="block" aria-labelledby="install-title">
+      <div class="wrap split">
+        <div class="intro">
+          <h2 id="install-title">快速安裝</h2>
+          <p>選擇作業系統，把指令貼到終端機執行。安裝時可選擇是否啟用 <code>gp</code> 別名。</p>
+          <a class="text-link" href="https://github.com/doggy8088/getpath/archive/refs/heads/main.zip">下載 ZIP 檔（免用 Git）<svg aria-hidden="true"><use href="#arrow"/></svg></a>
+        </div>
+        <div class="setup">
+          <div class="platforms" role="tablist" aria-label="作業系統">
+            <button id="mac" type="button" role="tab" aria-controls="commands" aria-selected="true">
+              <svg class="filled" aria-hidden="true" viewBox="0 0 24 24"><path d="M17.1 1c.1 1.4-.5 2.6-1.3 3.5-.9 1-2.3 1.7-3.5 1.6-.2-1.3.5-2.7 1.2-3.5C14.4 1.6 15.8.9 17.1 1ZM20.8 16.9c-.5 1.2-.8 1.8-1.4 2.9-.9 1.4-2.1 3.1-3.7 3.1-1.4.1-1.8-.9-3.7-.9s-2.4.9-3.8.9c-1.6-.1-2.8-1.6-3.7-3C2 16.1 1.7 11.6 3.2 9.2 4.3 7.5 6 6.6 7.7 6.6c1.5 0 2.7 1 4.1 1 1.3 0 2.1-1 4.1-1 1.5 0 3.1.8 4.2 2.2-3.7 2.2-3.1 7.1.7 8.1Z"/></svg>
+              macOS
+            </button>
+            <button id="linux" type="button" role="tab" aria-controls="commands" aria-selected="false" tabindex="-1">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m6 9 3 3-3 3m6 0h5"/></svg>
+              Linux
+            </button>
+            <button id="windows" type="button" role="tab" aria-controls="commands" aria-selected="false" tabindex="-1">
+              <svg class="filled" aria-hidden="true" viewBox="0 0 24 24"><path d="M2 4.5 10.5 3v8H2zm10-1.8L22 1v10H12zm-10 10h8.5V21L2 19.5zm10 0h10V23l-10-1.7z"/></svg>
+              Windows
+            </button>
+          </div>
+          <div id="commands" role="tabpanel" aria-labelledby="mac">
+            <div class="terminal">
+              <div class="terminal-head">
+                <span class="shell-name" id="shell-name">Shell</span>
+                <button class="copy" type="button" data-target="install-command" aria-describedby="install-title">
+                  <svg aria-hidden="true"><use href="#copy-icon"/></svg><span>複製指令</span>
+                </button>
+              </div>
+              <pre><code id="install-command">git clone https://github.com/doggy8088/getpath.git &amp;&amp;
+  sh getpath/install.sh</code></pre>
+            </div>
+            <label class="shortcut"><input type="checkbox" id="gp"><span>略過詢問，直接安裝 <code>gp</code> 別名</span></label>
+            <p class="note" id="install-note">預設安裝到 <code>~/.local/bin</code>，使用 macOS 內建的 <code>pbcopy</code>。</p>
+            <p id="alias-note" class="note" hidden></p>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section id="examples" class="block" aria-labelledby="examples-title">
+      <div class="wrap split">
+        <div class="intro">
+          <h2 id="examples-title">使用範例</h2>
+          <div class="cases" role="group" aria-label="選擇範例">
+            <button type="button" aria-pressed="true" data-case="file">複製檔案路徑</button>
+            <button type="button" aria-pressed="false" data-case="folder">複製目前資料夾</button>
+            <button type="button" aria-pressed="false" data-case="print">只顯示路徑</button>
+            <button type="button" aria-pressed="false" data-case="alias">使用 gp 別名</button>
+          </div>
+        </div>
+        <div class="demo">
+          <div class="terminal">
+            <div class="terminal-head">
+              <span class="shell-name" id="working-dir">~/work</span>
+              <button class="copy" type="button" data-target="example-command" aria-describedby="examples-title">
+                <svg aria-hidden="true"><use href="#copy-icon"/></svg><span>複製指令</span>
+              </button>
+            </div>
+            <pre><span class="prompt" aria-hidden="true">$ </span><code id="example-command">getpath "會議紀錄 12 月.md"</code></pre>
+            <samp id="example-result">/Users/mei/work/會議紀錄 12 月.md</samp>
+          </div>
+          <p id="example-note" class="note" aria-live="polite">檔名含空白時要加上引號。剪貼簿會收到完整路徑，不會多出換行。</p>
+        </div>
+      </div>
+    </section>
+    <section class="block" id="faq" aria-labelledby="faq-title">
+      <div class="wrap split">
+        <div class="intro">
+          <h2 id="faq-title">常見問題</h2>
+          <a class="text-link" href="https://github.com/doggy8088/getpath#readme">閱讀完整文件 <svg aria-hidden="true"><use href="#arrow"/></svg></a>
+        </div>
+        <div class="answers">
+          <details>
+            <summary>安裝後找不到 getpath，怎麼辦？</summary>
+            <p>在 macOS 或 Linux 執行 <code>export PATH="$HOME/.local/bin:$PATH"</code>，並把這一行加到 <code>~/.zshrc</code> 或 <code>~/.bashrc</code>。Windows 使用者可在安裝的 PowerShell 視窗執行 <code>Get-Command getpath</code>。</p>
+          </details>
+          <details>
+            <summary>gp 會取代原來的指令嗎？</summary>
+            <p>直接按 Enter 就會保留原設定。啟用前請先用 <code>type gp</code> 檢查 Shell 別名，有些外掛已將它設為 <code>git push</code>。PowerShell 內建的 <code>gp</code> 代表 <code>Get-ItemProperty</code>，同意安裝後才會改為 getpath。</p>
+          </details>
+          <details>
+            <summary>為什麼路徑印出來了，卻沒有複製？</summary>
+            <p>剪貼簿無法使用時，getpath 會顯示警告。Linux 的 Wayland 桌面需要 <code>wl-copy</code>，X11 需要 <code>xclip</code> 或 <code>xsel</code>。WSL 與 Git Bash 優先呼叫 Windows PowerShell。透過 SSH 連線時，可改用 <code>getpath -n .</code> 只印出路徑。</p>
+          </details>
+          <details>
+            <summary>網站能直接取得我電腦上的檔案路徑嗎？</summary>
+            <p>網頁只提供安裝指令與示範資料。真正的路徑由你在終端機執行的 getpath 取得，腳本不會將路徑上傳到這個網站。</p>
+          </details>
+          <details>
+            <summary>如何更新或移除？</summary>
+            <p>進入下載的 getpath 專案目錄，執行 <code>git pull --ff-only</code> 再重新安裝。要移除時，請執行 <code>sh install.sh --uninstall</code>，PowerShell 則使用 <code>.\install.ps1 -Uninstall</code>。若曾自訂安裝目錄，請帶上原本的目錄參數。</p>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer>
+    <div class="wrap foot">
+      <div>
+        <a class="brand" href="#top"><img alt="" src="icons/icon-192.png" width="36" height="36">getpath</a>
+        <p>© 2026 <a href="https://blog.miniasp.com/" target="_blank" rel="noopener noreferrer">Will 保哥</a> · <a href="https://github.com/doggy8088/getpath/blob/main/LICENSE">MIT 授權</a></p>
+      </div>
+      <div>
+        <p>指令與範例依據 <a href="https://github.com/doggy8088/getpath">getpath 原始碼</a>與<a href="https://github.com/doggy8088/getpath#readme">使用文件</a>。</p>
+        <p>macOS、Linux、Windows 與 GitHub 等商標分屬各自權利人。</p>
+      </div>
+    </div>
+  </footer>
+  <div id="status" role="status" aria-live="polite" aria-atomic="true"></div>
+</body>
+</html>
