@@ -14,14 +14,27 @@ copy_with() {
     printf '%s' "$resolved" | "$@" >/dev/null 2>&1
 }
 
-copy_path() {
-    copy_with pbcopy && return 0
-
-    # WSL and Git Bash. Pass UTF-8 data on stdin, never as PowerShell code.
+copy_windows() {
+    # Send path data on stdin, never as PowerShell code.
     copy_with powershell.exe -NoProfile -NonInteractive -Command \
         '[Console]::InputEncoding = [Text.Encoding]::UTF8; Set-Clipboard -Value ([Console]::In.ReadToEnd()) -ErrorAction Stop' && return 0
 
-    if [ -n "${WAYLAND_DISPLAY:-}" ]; then
+    # clip.exe needs UTF-16LE for non-ASCII paths.
+    command -v iconv >/dev/null 2>&1 && command -v clip.exe >/dev/null 2>&1 || return 1
+    printf '%s' "$resolved" | iconv -f UTF-8 -t UTF-16LE 2>/dev/null | clip.exe >/dev/null 2>&1
+}
+
+copy_path() {
+    # Prefer the host's built-in clipboard even when X11 is also available.
+    case $(uname -sr 2>/dev/null || :) in
+        Darwin*) LC_ALL=en_US.UTF-8 copy_with pbcopy && return 0 ;;
+        MINGW*|MSYS*|CYGWIN*|Linux*[Mm]icrosoft*) copy_windows && return 0 ;;
+        *) if [ -n "${WSL_INTEROP:-}${WSL_DISTRO_NAME:-}" ]; then
+               copy_windows && return 0
+           fi ;;
+    esac
+
+    if [ -n "${WAYLAND_DISPLAY:-}" ] || [ "${XDG_SESSION_TYPE:-}" = wayland ]; then
         copy_with wl-copy --type 'text/plain;charset=utf-8' && return 0
     fi
     if [ -n "${DISPLAY:-}" ]; then

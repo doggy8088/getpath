@@ -1,6 +1,6 @@
 #!/bin/sh
 set -eu
-unset CDPATH WAYLAND_DISPLAY DISPLAY
+unset CDPATH WAYLAND_DISPLAY DISPLAY XDG_SESSION_TYPE WSL_DISTRO_NAME WSL_INTEROP
 root=$(cd -P "$(dirname "$0")/.." && pwd -P)
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
@@ -74,6 +74,11 @@ echo 'unwanted error' >&2
 test "${FAIL_TOOL:-}" != "${0##*/}"
 MOCK
 chmod +x mock
+cat > tools/uname <<'MOCK'
+#!/bin/sh
+printf '%s\n' "$TEST_OS"
+MOCK
+chmod +x tools/uname
 ln -s "$(command -v cat)" tools/cat
 for tool in pbcopy powershell.exe wl-copy xclip xsel; do ln -s ../mock "tools/$tool"; done
 expect_path "$base" .
@@ -87,11 +92,24 @@ check_copy() {
     test ! -s err
     tail -n 1 calls | grep -Fq "$1"
 }
+export WAYLAND_DISPLAY=wayland-0 DISPLAY=:0 TEST_OS=Darwin
 check_copy pbcopy
-rm tools/pbcopy
+export TEST_OS=MINGW64_NT
 check_copy 'powershell.exe -NoProfile'
-rm tools/powershell.exe
-export WAYLAND_DISPLAY=wayland-0 DISPLAY=:0
+export TEST_OS='Linux 6.6-microsoft-standard-WSL2'
+check_copy 'powershell.exe -NoProfile'
+export TEST_OS=Linux WSL_INTEROP=/run/WSL/test
+check_copy 'powershell.exe -NoProfile'
+if command -v iconv >/dev/null 2>&1; then
+    ln -s "$(command -v iconv)" tools/iconv
+    ln -s ../mock tools/clip.exe
+    export FAIL_TOOL=powershell.exe
+    run "$file"
+    printf '%s' "$base/$file" | iconv -f UTF-8 -t UTF-16LE | cmp - clipboard
+    test ! -s err
+    unset FAIL_TOOL
+fi
+unset WSL_INTEROP
 check_copy 'wl-copy --type text/plain'
 export FAIL_TOOL=wl-copy
 check_copy 'xclip -selection clipboard'

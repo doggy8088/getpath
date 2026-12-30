@@ -96,10 +96,16 @@ jobs:
         if: matrix.shell == 'pwsh'
         shell: bash
         run: |
-          touch '中文 [2].txt'
+          check_clipboard() {
+            printf '%s' "$PWD/$1" >expected
+            # shellcheck disable=SC2016
+            powershell.exe -NoProfile -NonInteractive -Command \
+              '[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false); [Console]::Write((Get-Clipboard -Raw))' >actual
+            cmp expected actual
+          }
+          touch '中文 [2].txt' '中文 [3].txt'
           ./getpath '中文 [2].txt'
-          printf '%s' "$PWD/中文 [2].txt" >expected
-          # shellcheck disable=SC2016
-          powershell.exe -NoProfile -NonInteractive -Command \
-            '[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false); [Console]::Write((Get-Clipboard -Raw))' >actual
-          cmp expected actual
+          check_clipboard '中文 [2].txt'
+          # Keep clip.exe available but exclude Windows PowerShell.
+          PATH="/usr/bin:/mingw64/bin:/c/Windows/System32" ./getpath '中文 [3].txt'
+          check_clipboard '中文 [3].txt'

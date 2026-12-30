@@ -66,11 +66,13 @@ export PATH="$HOME/.local/bin:$PATH"
 
 ### 剪貼簿
 
+**預設優先使用作業系統內建的剪貼簿工具。** 安裝程式不會額外下載套件。Linux 會依桌面環境尋找可用的工具。
+
 | 環境 | 使用的工具 |
 | --- | --- |
 | macOS | 系統內建的 `pbcopy`。 |
 | Windows PowerShell | [Set-Clipboard](https://learn.microsoft.com/zh-tw/powershell/module/microsoft.powershell.management/set-clipboard) 會複製文字。 |
-| WSL、Git Bash | 透過 `powershell.exe` 呼叫 `Set-Clipboard`。保留 Shell 看到的路徑格式，例如 `/mnt/c/work`。 |
+| WSL、Git Bash | 透過 `powershell.exe` 呼叫 `Set-Clipboard`。若失敗，會嘗試以 `iconv` 轉碼後交給 [clip.exe](https://learn.microsoft.com/zh-tw/windows-server/administration/windows-commands/clip)。保留 Shell 看到的路徑格式，例如 `/mnt/c/work`。 |
 | Linux 搭配 Wayland | 使用 [wl-copy](https://manpages.debian.org/bookworm/wl-clipboard/wl-copy.1.en.html)，由 `wl-clipboard` 套件提供。 |
 | Linux 搭配 X11 | 先嘗試 [xclip](https://manpages.debian.org/bookworm/xclip/xclip.1.en.html)，失敗再嘗試 [xsel](https://manpages.debian.org/bookworm/xsel/xsel.1x.en.html)。 |
 
