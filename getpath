@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+if [[ $# -ne 1 ]]; then
+  echo "Usage: get-path [file]" >&2
+  exit 1
+fi
+
+target=$1
+
+if [[ ! -e "$target" ]]; then
+  echo "File not found: $target" >&2
+  exit 1
+fi
+
+dir=$(cd -- "$(dirname -- "$target")" && pwd -P)
+file=$(basename -- "$target")
+
+if [[ "$file" == "." || "$file" == ".." ]]; then
+  resolved_path=$(cd -- "$target" && pwd -P)
+else
+  resolved_path="$dir/$file"
+fi
+
+echo "$resolved_path"
+printf "%s" "$resolved_path" | pbcopy
+
