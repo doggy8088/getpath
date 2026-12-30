@@ -1,0 +1,105 @@
+name: Cross-platform tests
+
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  unix:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: sh tests/test.sh
+      - name: Check the macOS pasteboard
+        if: runner.os == 'macOS'
+        run: |
+          touch '測試 [1].txt'
+          ./getpath '測試 [1].txt'
+          printf '%s' "$PWD/測試 [1].txt" >expected
+          pbpaste >actual
+          cmp expected actual
+      - name: Check X11 and Wayland clipboards
+        if: runner.os == 'Linux'
+        run: |
+          shellcheck getpath install.sh tests/test.sh
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xvfb xauth xclip xsel sway wl-clipboard
+          xvfb-run -a sh -eu <<'SH'
+          touch '中文 xclip'
+          ./getpath '中文 xclip'
+          printf '%s' "$PWD/中文 xclip" >expected
+          xclip -selection clipboard -out >actual
+          cmp expected actual
+          mkdir xsel-only
+          ln -s "$(command -v xsel)" xsel-only/xsel
+          touch '中文 xsel'
+          HOME=/nonexistent PATH="$PWD/xsel-only" ./getpath '中文 xsel'
+          printf '%s' "$PWD/中文 xsel" >expected
+          xsel --clipboard --output >actual
+          cmp expected actual
+          SH
+          export XDG_RUNTIME_DIR WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1
+          XDG_RUNTIME_DIR=$(mktemp -d)
+          echo 'xwayland disable' >sway.conf
+          sway -c "$PWD/sway.conf" &
+          sway_pid=$!
+          trap 'kill "$sway_pid"' EXIT
+          for _ in {1..50}; do
+            for socket in "$XDG_RUNTIME_DIR"/wayland-*; do
+              if [ -S "$socket" ]; then export WAYLAND_DISPLAY="${socket##*/}"; break 2; fi
+            done
+            sleep 0.1
+          done
+          test -n "${WAYLAND_DISPLAY:-}"
+          touch '中文 Wayland'
+          timeout 10 ./getpath '中文 Wayland'
+          printf '%s' "$PWD/中文 Wayland" >expected
+          timeout 10 wl-paste --no-newline >actual
+          cmp expected actual
+
+  windows:
+    strategy:
+      fail-fast: false
+      matrix:
+        shell: [powershell, pwsh]
+    runs-on: windows-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: ${{ matrix.shell }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check paths and installer
+        run: ./tests/test.ps1
+      - name: Check default install, PATH and Windows clipboard
+        run: |
+          $before = [Environment]::GetEnvironmentVariable('Path', 'User')
+          ./install.ps1
+          ./install.ps1
+          $file = Join-Path $PWD '測試 [1].txt'
+          [IO.File]::WriteAllText($file, '')
+          if ((getpath $file) -cne $file) { throw 'Unexpected path' }
+          if ((Get-Clipboard -Raw) -cne $file) { throw 'Clipboard mismatch' }
+          ./install.ps1 -Uninstall
+          if ([Environment]::GetEnvironmentVariable('Path', 'User') -cne $before) { throw 'PATH changed' }
+      - name: Check the UTF-8 bridge to powershell.exe from Git Bash
+        if: matrix.shell == 'pwsh'
+        shell: bash
+        run: |
+          touch '中文 [2].txt'
+          ./getpath '中文 [2].txt'
+          printf '%s' "$PWD/中文 [2].txt" >expected
+          # shellcheck disable=SC2016
+          powershell.exe -NoProfile -NonInteractive -Command \
+            '[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false); [Console]::Write((Get-Clipboard -Raw))' >actual
+          cmp expected actual

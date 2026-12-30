@@ -1,0 +1,106 @@
+# getpath
+
+在終端機輸入 `getpath` 和檔名，就能**印出絕對路徑並複製到剪貼簿**。檔案和資料夾都適用，貼上時不會多一個換行。
+
+例如，你在 `/Users/mei/work` 裡執行以下指令。
+
+```sh
+getpath "會議紀錄 12 月.md"
+```
+
+終端機會顯示 `/Users/mei/work/會議紀錄 12 月.md`。切換到編輯器就能直接貼上這段路徑。
+
+* * *
+
+## 安裝
+
+先用 Git 下載專案，或[下載 ZIP 檔](https://github.com/doggy8088/getpath/archive/refs/heads/main.zip)後解壓縮，在專案目錄開啟終端機。
+
+```sh
+git clone https://github.com/doggy8088/getpath.git
+cd getpath
+```
+
+### macOS、Linux、WSL 與 Git Bash
+
+```sh
+sh install.sh
+```
+
+預設安裝到 `~/.local/bin/getpath`，不需要 `sudo`。安裝程式不會修改 Shell 設定檔。如果終端機找不到 `getpath`，先執行下面這行，再把同一行加到常用的 Shell 設定檔，例如 `~/.zshrc` 或 `~/.bashrc`。
+
+```sh
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+若要指定安裝目錄，請提供絕對路徑，例如 `sh install.sh --bin-dir "$HOME/bin"`。從舊版 macOS 腳本升級時，請先備份原檔，確認要取代後再執行 `sh install.sh --force`。
+
+### Windows PowerShell 5.1 與 PowerShell 7
+
+在允許執行本機指令碼的 PowerShell 視窗執行以下指令。
+
+```powershell
+.\install.ps1
+```
+
+預設安裝到 `$env:LOCALAPPDATA\Programs\getpath`，並把該目錄加入目前工作階段與使用者的 `PATH`。若指定 `-InstallDir "$HOME\bin"`，請自行管理該目錄的 `PATH`。
+
+如果 PowerShell 阻擋了指令碼，可用 `Get-ExecutionPolicy -List` 查看[執行原則](https://learn.microsoft.com/zh-tw/powershell/module/microsoft.powershell.core/about/about_execution_policies)。請遵循組織的設定。
+
+* * *
+
+## 使用方式
+
+安裝後，在專案目錄執行 `getpath --no-copy README.md`，確認印出的路徑指向這份文件。
+
+| 指令 | 用途 |
+| --- | --- |
+| `getpath .` | 複製目前資料夾的路徑。 |
+| `getpath ..` | 複製上一層資料夾的路徑。 |
+| `getpath "資料 [1].csv"` | 複製檔案路徑。檔名含空白或中括號時請加引號。 |
+| `getpath -n README.md` | 只印出路徑，等同 `--no-copy`。適合在 SSH 或腳本裡使用。 |
+| `getpath ./--help` | 取得名稱恰好是 `--help` 的檔案路徑。 |
+| `getpath --help` | 顯示指令說明。 |
+
+一次接受一個已存在的路徑。Shell 版會解析上層目錄的符號連結，保留最後一層的連結名稱。PowerShell 版使用 [Resolve-Path -LiteralPath](https://learn.microsoft.com/zh-tw/powershell/module/microsoft.powershell.management/resolve-path)，只接受檔案系統路徑。
+
+### 剪貼簿
+
+| 環境 | 使用的工具 |
+| --- | --- |
+| macOS | 系統內建的 `pbcopy`。 |
+| Windows PowerShell | [Set-Clipboard](https://learn.microsoft.com/zh-tw/powershell/module/microsoft.powershell.management/set-clipboard) 會複製文字。 |
+| WSL、Git Bash | 透過 `powershell.exe` 呼叫 `Set-Clipboard`。保留 Shell 看到的路徑格式，例如 `/mnt/c/work`。 |
+| Linux 搭配 Wayland | 使用 [wl-copy](https://manpages.debian.org/bookworm/wl-clipboard/wl-copy.1.en.html)，由 `wl-clipboard` 套件提供。 |
+| Linux 搭配 X11 | 先嘗試 [xclip](https://manpages.debian.org/bookworm/xclip/xclip.1.en.html)，失敗再嘗試 [xsel](https://manpages.debian.org/bookworm/xsel/xsel.1x.en.html)。 |
+
+Linux 可用 `echo "$XDG_SESSION_TYPE"` 確認桌面類型。Ubuntu 和 Debian 的 Wayland 使用者可執行 `sudo apt install wl-clipboard`，X11 使用者可執行 `sudo apt install xclip`。
+
+**沒有可用的剪貼簿時，仍會印出路徑。** 警告會寫到標準錯誤，不會混入標準輸出。加上 `--no-copy` 即可略過複製，也不會出現警告。
+
+| 結束碼 | 意義 |
+| --- | --- |
+| `0` | 已印出路徑或使用說明。路徑有效但複製失敗時也回傳 `0`。 |
+| `1` | 找不到路徑或無法解析。 |
+| `2` | 未提供路徑、路徑為空字串或參數數量不符。 |
+
+* * *
+
+## 更新與移除
+
+用 Git 安裝時，回到專案目錄執行 `git pull --ff-only`，再執行一次安裝指令。從 ZIP 檔安裝時，請下載新版並解壓縮後重新安裝。
+
+| 環境 | 移除指令 |
+| --- | --- |
+| macOS、Linux、WSL、Git Bash | `sh install.sh --uninstall` |
+| Windows PowerShell | `.\install.ps1 -Uninstall` |
+
+若安裝時指定了目錄，移除時也要傳入相同的 `--bin-dir` 或 `-InstallDir`。
+
+* * *
+
+## 測試
+
+在專案根目錄執行 `sh tests/test.sh` 或 `pwsh -NoProfile -File ./tests/test.ps1`。這兩組測試會使用暫存目錄並模擬剪貼簿，保留你原本複製的內容。
+
+[跨平台測試](https://github.com/doggy8088/getpath/actions/workflows/test.yml)可在 GitHub Actions 手動執行，會在 macOS、Linux 和 Windows 上檢查安裝與實際貼回的文字。
