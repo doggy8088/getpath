@@ -62,6 +62,9 @@ expect_error 2 -n
 run --help
 grep -q 'Usage: getpath' out
 test ! -s err
+run -h
+grep -q 'Usage: getpath' out
+test ! -s err
 run "$file"
 printf '%s\n' "$base/$file" | cmp - out
 grep -q 'clipboard unavailable' err
@@ -101,6 +104,9 @@ export TEST_OS='Linux 6.6-microsoft-standard-WSL2'
 check_copy 'powershell.exe -NoProfile'
 export TEST_OS=Linux WSL_INTEROP=/run/WSL/test
 check_copy 'powershell.exe -NoProfile'
+unset WSL_INTEROP
+export WSL_DISTRO_NAME=Ubuntu
+check_copy 'powershell.exe -NoProfile'
 if command -v iconv >/dev/null 2>&1; then
     ln -s "$(command -v iconv)" tools/iconv
     ln -s ../mock tools/clip.exe
@@ -110,17 +116,32 @@ if command -v iconv >/dev/null 2>&1; then
     test ! -s err
     unset FAIL_TOOL
 fi
-unset WSL_INTEROP
+unset WSL_DISTRO_NAME
 check_copy 'wl-copy --type text/plain'
 export FAIL_TOOL=wl-copy
 check_copy 'xclip -selection clipboard'
 unset WAYLAND_DISPLAY
 export FAIL_TOOL=xclip
 check_copy 'xsel --clipboard --input'
+unset DISPLAY FAIL_TOOL
+export XDG_SESSION_TYPE=wayland
+check_copy 'wl-copy --type text/plain'
+unset XDG_SESSION_TYPE
 
 export HOME="$base/test home"
 installer=$root/install.sh
 dest=$HOME/.local/bin/getpath
+sh "$installer" --help | grep -q 'Usage: sh install.sh'
+for option in --unknown --bin-dir; do
+    code=0
+    sh "$installer" "$option" >out 2>err || code=$?
+    test "$code" -eq 2
+    grep -q 'Usage:' err
+done
+if sh "$installer" --bin-dir relative 2>err; then exit 1; fi
+if sh "$installer" --bin-dir "$root" 2>err; then exit 1; fi
+if sh "$installer" --force --uninstall 2>err; then exit 1; fi
+test ! -e "$dest"
 sh "$installer"
 test ! -e "$HOME/.local/bin/gp"
 sh "$installer"
@@ -154,4 +175,12 @@ if sh "$installer" --uninstall --no-gp 2>err; then exit 1; fi
 ln -s "$dest" tools/getpath
 if sh "$installer" --bin-dir "$base/tools" --force 2>err; then exit 1; fi
 test -L tools/getpath
+mkdir -p 'conflict/getpath'
+if sh "$installer" --bin-dir "$base/conflict" --force 2>err; then exit 1; fi
+test -d conflict/getpath
+mkdir -p 'dangling'
+ln -s other dangling/gp
+if sh "$installer" --bin-dir "$base/dangling" --with-gp 2>err; then exit 1; fi
+test "$(readlink dangling/gp)" = other
+test ! -e dangling/getpath
 printf '%s\n' 'Shell tests passed.'

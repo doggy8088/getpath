@@ -139,7 +139,7 @@ jobs:
           persist-credentials: false
       - name: Check paths and installer
         run: ./tests/test.ps1
-      - name: Install and remove a fresh public clone
+      - name: Install and remove the public Git clone and ZIP
         if: inputs.published
         run: |
           $PROFILE = [pscustomobject]@{ CurrentUserAllHosts = "$env:RUNNER_TEMP\fresh-profile.ps1" }
@@ -148,6 +148,17 @@ jobs:
           if ($LASTEXITCODE -eq 0) { .\getpath\install.ps1 -WithGp } else { throw 'Clone failed' }
           if ((gp -n getpath\README.md) -cne (Join-Path $PWD 'getpath\README.md')) { throw 'Wrong path' }
           .\getpath\install.ps1 -Uninstall
+          Invoke-WebRequest 'https://github.com/doggy8088/getpath/archive/refs/heads/main.zip' -OutFile release.zip -UseBasicParsing
+          Expand-Archive -LiteralPath release.zip -DestinationPath .
+          .\getpath-main\install.ps1 -NoGp
+          if ((getpath -n getpath-main\README.md) -cne (Join-Path $PWD 'getpath-main\README.md')) { throw 'Wrong ZIP path' }
+          if ((Get-Alias gp).Definition -ne 'Get-ItemProperty') { throw 'ZIP install changed gp' }
+          .\getpath-main\install.ps1 -Uninstall
+      - name: Answer the gp prompt in a Windows terminal
+        timeout-minutes: 3
+        run: |
+          python -m pip install --only-binary=:all: --no-deps pywinpty==3.1.2
+          python tests/windows_prompts.py (Get-Process -Id $PID).Path
       - name: Check default install, PATH and Windows clipboard
         run: |
           $before = [Environment]::GetEnvironmentVariable('Path', 'User')
@@ -185,7 +196,7 @@ jobs:
           # Keep clip.exe available but exclude Windows PowerShell.
           PATH="/usr/bin:/mingw64/bin:/c/Windows/System32" ./getpath '中文 [3].txt'
           check_clipboard '中文 [3].txt'
-      - name: Install and copy from Alpine Linux under WSL
+      - name: Install, copy and uninstall under WSL 1 and WSL 2
         if: matrix.shell == 'pwsh'
         shell: pwsh
         run: |
@@ -195,10 +206,16 @@ jobs:
           Invoke-WebRequest "$base/$file" -OutFile $archive
           $checksum = ((Invoke-RestMethod "$base/$file.sha256") -split '\s+')[0]
           if ((Get-FileHash $archive).Hash -ne $checksum) { throw 'Alpine archive mismatch' }
-          wsl.exe --import getpath "$env:RUNNER_TEMP\getpath-wsl" $archive --version 1
-          if ($LASTEXITCODE) { throw 'WSL import failed' }
-          wsl.exe -d getpath --cd "$PWD" --exec sh -ec 'sh install.sh --with-gp && touch "/tmp/中文 wsl" && "$HOME/.local/bin/gp" "/tmp/中文 wsl"'
-          if ($LASTEXITCODE -or (Get-Clipboard -Raw) -cne '/tmp/中文 wsl') { throw 'WSL clipboard mismatch' }
+          foreach ($version in 1, 2) {
+            $distro = "getpath-wsl$version"
+            wsl.exe --import $distro "$env:RUNNER_TEMP\$distro" $archive --version $version
+            if ($LASTEXITCODE) { throw "WSL $version import failed" }
+            Set-Clipboard "before WSL $version"
+            wsl.exe -d $distro --cd "$PWD" --exec sh -ec 'uname -sr && sh install.sh --with-gp && touch "/tmp/中文 wsl" && "$HOME/.local/bin/gp" "/tmp/中文 wsl"'
+            if ($LASTEXITCODE -or (Get-Clipboard -Raw) -cne '/tmp/中文 wsl') { throw "WSL $version clipboard mismatch" }
+            wsl.exe -d $distro --cd "$PWD" --exec sh -ec 'sh install.sh --uninstall && test ! -L "$HOME/.local/bin/gp" && test ! -e "$HOME/.local/bin/getpath"'
+            if ($LASTEXITCODE) { throw "WSL $version uninstall failed" }
+          }
 
   website:
     runs-on: ubuntu-latest

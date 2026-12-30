@@ -223,6 +223,22 @@ async function preferences(browser) {
   }
 }
 
+async function checkCopiedCommand(page, section, expected) {
+  await page.click(section + ' .copy');
+  await page.waitForSelector(section + ' .copied');
+  // Use a real paste gesture so the test also works without clipboard-read permission.
+  await page.evaluate(() => {
+    const target = document.createElement('textarea');
+    target.id = 'paste-target';
+    document.body.append(target);
+    target.focus({preventScroll:true});
+  });
+  await page.keyboard.press('Control+v');
+  await page.waitForFunction(() => document.querySelector('#paste-target').value.length > 0);
+  assert.equal(await page.inputValue('#paste-target'), expected);
+  await page.locator('#paste-target').evaluate(el => el.remove());
+}
+
 async function features(browser, name) {
   const chrome = name === 'chromium';
   const page = await open(browser, chrome ? {permissions:['clipboard-read','clipboard-write']} : {});
@@ -245,6 +261,8 @@ async function features(browser, name) {
   assert.equal(await page.locator('[role=tab][aria-selected=true]').getAttribute('id'), 'windows');
   await page.keyboard.press('Home');
   assert.equal(await page.locator('[role=tab][aria-selected=true]').getAttribute('id'), 'mac');
+  await page.keyboard.press('ArrowLeft');
+  assert.equal(await page.locator('[role=tab][aria-selected=true]').getAttribute('id'), 'windows');
   for (const os of ['mac','windows','linux']) {
     await page.click('#' + os);
     const win = os === 'windows';
@@ -256,22 +274,16 @@ async function features(browser, name) {
         : first + ' &&\n  sh getpath/install.sh' + (on ? ' --with-gp' : '');
       assert.equal(await page.textContent('#install-command'), expected);
       assert.equal(await page.isVisible('#alias-note'),on);
-      if (chrome) {
-        await page.click('#install .copy');
-        await page.waitForSelector('#install .copied');
-        assert.equal(await page.evaluate(() => navigator.clipboard.readText()),expected);
-      }
+      await checkCopiedCommand(page, '#install', expected);
     }
     const root = {mac:'/Users/mei/work',linux:'/home/mei/work',windows:'C:\\Users\\mei\\work'}[os];
     for (const scenario of ['file','folder','print','alias']) {
       await page.click('[data-case="' + scenario + '"]');
       const file = scenario === 'file' ? '會議紀錄 12 月.md' : 'README.md';
       assert.equal(await page.textContent('#example-result'), scenario === 'folder' ? root : root + (win?'\\':'/') + file);
-      if (chrome) {
-        await page.click('#examples .copy');
-        await page.waitForSelector('#examples .copied');
-        assert.equal(await page.evaluate(() => navigator.clipboard.readText()),await page.textContent('#example-command'));
-      }
+      const command = { file:'getpath "會議紀錄 12 月.md"', folder:'getpath .', print:'getpath -n README.md', alias:'gp README.md' };
+      assert.equal(await page.textContent('#example-command'), command[scenario]);
+      await checkCopiedCommand(page, '#examples', command[scenario]);
     }
   }
   for (const question of await page.locator('summary').all()) {

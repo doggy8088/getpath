@@ -45,9 +45,29 @@ Push-Location -LiteralPath $work
 try {
     [IO.File]::WriteAllText($expected, '')
     [IO.File]::WriteAllText((Join-Path $work '--help'), '')
+    foreach ($settings in @(
+        @{ InstallDir = $root },
+        @{ InstallDir = '' },
+        @{ InstallDir = "$bin;other" },
+        @{ InstallDir = $bin; WithGp = $true; NoGp = $true },
+        @{ InstallDir = $bin; WithGp = $true; Uninstall = $true },
+        @{ InstallDir = $bin; NoGp = $true; Uninstall = $true }
+    )) {
+        $rejected = $false
+        try { & $installer @settings } catch { $rejected = $true }
+        Assert-Equal $rejected $true
+    }
+    Assert-Equal (Test-Path -LiteralPath $program) $false
+    $initialPath = $env:Path
     & $installer -InstallDir $bin -NoGp
     & $installer -InstallDir $bin -NoGp
+    Assert-Equal $env:Path $initialPath
     Assert-Equal ([IO.File]::Exists($profileFile)) $false
+    foreach ($option in '--help', '-h') {
+        $helpText = & $program $option
+        Assert-Equal $LASTEXITCODE 0
+        Assert-Equal ($helpText -like 'Usage: getpath *') $true
+    }
     Test-Invocation @('--no-copy', $file) $expected 0
     Test-Invocation @('-n', '.') $work 0
     Test-Invocation @('-n', '..') (Split-Path $work -Parent) 0
@@ -55,6 +75,7 @@ try {
     Test-Invocation @('missing') $null 1 $true
     Test-Invocation @('Env:PATH') $null 1 $true
     Test-Invocation @() $null 2 $true
+    Test-Invocation @('') $null 2 $true
     Test-Invocation @('-n') $null 2 $true
     Test-Invocation @('.', '..') $null 2 $true
     Assert-Equal $clipboard.Text $null
@@ -75,6 +96,7 @@ try {
     . $profileFile
     Assert-Equal (gp -n $file) $expected
     & $installer -InstallDir $bin -Uninstall
+    Assert-Equal $env:Path $initialPath
     Assert-Equal (Test-Path -LiteralPath $program) $false
     Assert-Equal (Get-Alias gp).Definition 'Get-ItemProperty'
     Assert-Equal (Get-Alias gp).Options $originalGp.Options
