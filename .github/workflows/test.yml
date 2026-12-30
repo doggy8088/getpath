@@ -6,6 +6,32 @@ permissions:
   contents: read
 
 jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Check Markdown, workflows and whitespace
+        run: |
+          tools=$(mktemp -d)
+          curl -fsSL --retry 3 https://github.com/doggy8088/markdown-fixer/releases/download/v0.2.0/markdown-fixer-0.2.0-x86_64-unknown-linux-gnu.tar.gz -o "$tools/fixer.tar.gz"
+          curl -fsSL --retry 3 https://github.com/doggy8088/mhtml/releases/download/v0.8.0/mhtml-linux-x64.gz -o "$tools/mhtml.gz"
+          echo "3f7fc904176c53fc5efd6f720591f3551103924d2f0df395d1713303d5a03c1e  $tools/fixer.tar.gz" | sha256sum --check
+          echo "cfedc1ee4406dbacbb681de1d910068b5924f907e00a46536a6b6f9b05f369bc  $tools/mhtml.gz" | sha256sum --check
+          tar -xzf "$tools/fixer.tar.gz" -C "$tools"
+          gzip -d "$tools/mhtml.gz"
+          chmod +x "$tools/mhtml"
+          fixer=$(find "$tools" -name markdown-fixer -type f -print -quit)
+          "$fixer" --check README.md AGENTS.md CLAUDE.md
+          for document in README.md AGENTS.md CLAUDE.md; do
+            "$tools/mhtml" "$document" "$tools/$document.html" --no-config --check
+          done
+          git diff --check HEAD^ HEAD
+          go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+
   unix:
     strategy:
       fail-fast: false
@@ -18,6 +44,8 @@ jobs:
         with:
           persist-credentials: false
       - run: sh tests/test.sh
+      - name: Exercise both installers with a real terminal
+        run: python3 tests/prompts.py
       - name: Check the macOS pasteboard
         if: runner.os == 'macOS'
         run: |
@@ -84,13 +112,18 @@ jobs:
       - name: Check default install, PATH and Windows clipboard
         run: |
           $before = [Environment]::GetEnvironmentVariable('Path', 'User')
-          ./install.ps1
-          ./install.ps1
+          $PROFILE = [pscustomobject]@{ CurrentUserAllHosts = "$env:RUNNER_TEMP\getpath-profile.ps1" }
+          ./install.ps1 -NoGp
+          ./install.ps1 -WithGp
+          ./install.ps1 -WithGp
           $file = Join-Path $PWD '測試 [1].txt'
           [IO.File]::WriteAllText($file, '')
           if ((getpath $file) -cne $file) { throw 'Unexpected path' }
           if ((Get-Clipboard -Raw) -cne $file) { throw 'Clipboard mismatch' }
+          if ((gp -n .) -cne $PWD.Path) { throw 'Alias mismatch' }
+          if ((Get-Clipboard -Raw) -cne $file) { throw 'Unexpected clipboard change' }
           ./install.ps1 -Uninstall
+          if ((Get-Alias gp).Definition -ne 'Get-ItemProperty') { throw 'Alias was not restored' }
           if ([Environment]::GetEnvironmentVariable('Path', 'User') -cne $before) { throw 'PATH changed' }
       - name: Check the UTF-8 bridge to powershell.exe from Git Bash
         if: matrix.shell == 'pwsh'
@@ -104,8 +137,26 @@ jobs:
             cmp expected actual
           }
           touch '中文 [2].txt' '中文 [3].txt'
-          ./getpath '中文 [2].txt'
+          sh install.sh --bin-dir "$PWD/git bash" --with-gp
+          sh install.sh --bin-dir "$PWD/git bash" --with-gp
+          "$PWD/git bash/gp" '中文 [2].txt'
           check_clipboard '中文 [2].txt'
+          sh install.sh --bin-dir "$PWD/git bash" --uninstall
+          test ! -e 'git bash/gp'
           # Keep clip.exe available but exclude Windows PowerShell.
           PATH="/usr/bin:/mingw64/bin:/c/Windows/System32" ./getpath '中文 [3].txt'
           check_clipboard '中文 [3].txt'
+      - name: Install and copy from Alpine Linux under WSL
+        if: matrix.shell == 'pwsh'
+        shell: pwsh
+        run: |
+          $base = 'https://dl-cdn.alpinelinux.org/alpine/v3.22/releases/x86_64'
+          $file = 'alpine-minirootfs-3.22.2-x86_64.tar.gz'
+          $archive = Join-Path $env:RUNNER_TEMP $file
+          Invoke-WebRequest "$base/$file" -OutFile $archive
+          $checksum = ((Invoke-RestMethod "$base/$file.sha256") -split '\s+')[0]
+          if ((Get-FileHash $archive).Hash -ne $checksum) { throw 'Alpine archive mismatch' }
+          wsl.exe --import getpath "$env:RUNNER_TEMP\getpath-wsl" $archive --version 1
+          if ($LASTEXITCODE) { throw 'WSL import failed' }
+          wsl.exe -d getpath --cd "$PWD" --exec sh -ec 'sh install.sh --with-gp && touch "/tmp/中文 wsl" && "$HOME/.local/bin/gp" "/tmp/中文 wsl"'
+          if ($LASTEXITCODE -or (Get-Clipboard -Raw) -cne '/tmp/中文 wsl') { throw 'WSL clipboard mismatch' }

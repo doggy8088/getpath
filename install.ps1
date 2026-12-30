@@ -2,10 +2,15 @@
 [CmdletBinding()]
 param(
     [string] $InstallDir,
+    [switch] $WithGp,
+    [switch] $NoGp,
     [switch] $Uninstall
 )
 
 $ErrorActionPreference = 'Stop'
+if (($WithGp -and $NoGp) -or ($Uninstall -and ($WithGp -or $NoGp))) {
+    throw 'Use only one of -WithGp, -NoGp or -Uninstall.'
+}
 $defaultLocation = -not $PSBoundParameters.ContainsKey('InstallDir')
 if ($defaultLocation) {
     if (-not $env:LOCALAPPDATA) { throw 'Run install.sh on macOS and Linux.' }
@@ -27,14 +32,67 @@ if ($file) {
     }
 }
 
+function Update-GpAlias {
+    if ($NoGp) { return }
+    $current = Get-Alias -Name gp -ErrorAction SilentlyContinue
+    # Windows PowerShell 5.1 marks gp as AllScope. This flag cannot be removed.
+    $options = if ($current) { $current.Options } else { 'ReadOnly' }
+    $profileFile = $PROFILE.CurrentUserAllHosts
+    if (-not $Uninstall) {
+        if ($current -and $current.Definition -notin 'Get-ItemProperty', $dest) {
+            Write-Warning "Leaving the existing gp alias for $($current.Definition) unchanged."
+            return
+        }
+        if (-not $WithGp) {
+            if ([Console]::IsInputRedirected -or -not [Environment]::UserInteractive) { return }
+            $answer = Read-Host "Replace gp (Get-ItemProperty) with getpath in $profileFile? [y/N]"
+            if ($answer -notmatch '^(y|yes)$') { return }
+        }
+    }
+
+    # Store one exact, quoted line. Preserve the rest of the profile and its encoding.
+    $quotedPath = $dest.Replace("'", "''")
+    $line = "Set-Alias -Name gp -Value '$quotedPath' -Option '$options' -Force # getpath:gp"
+    $entry = [Environment]::NewLine + $line + [Environment]::NewLine
+    $text = ''
+    $encoding = [Text.UTF8Encoding]::new($true)
+    if ([IO.File]::Exists($profileFile)) {
+        $reader = [IO.StreamReader]::new($profileFile, [Text.UTF8Encoding]::new($false, $true), $true)
+        try {
+            $text = $reader.ReadToEnd()
+            $encoding = $reader.CurrentEncoding
+        } finally {
+            $reader.Dispose()
+        }
+    }
+    if ($Uninstall) {
+        if ($text.Contains($entry)) {
+            [IO.File]::WriteAllText($profileFile, $text.Replace($entry, ''), $encoding)
+        }
+        if ($current -and $current.Definition -eq $dest) {
+            Set-Alias -Name gp -Value Get-ItemProperty -Option $options -Scope 2 -Force
+        }
+        return
+    }
+    if (-not $text.Contains($entry)) {
+        [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($profileFile))
+        [IO.File]::WriteAllText($profileFile, $text + $entry, $encoding)
+    }
+    # Update the caller of install.ps1, which has its own copy of AllScope aliases.
+    Set-Alias -Name gp -Value $dest -Option $options -Scope 2 -Force
+    Write-Output "Installed gp in $profileFile"
+}
+
 if ($Uninstall) {
     if (-not $file) { return }
+    Update-GpAlias
     Remove-Item -LiteralPath $dest
     Write-Output "Removed: $dest"
 } else {
     [void][IO.Directory]::CreateDirectory($folder)
     Copy-Item -LiteralPath $source -Destination $dest -Force
     Write-Output "Installed: $dest"
+    Update-GpAlias
 }
 
 # A custom location belongs to the caller. Only manage PATH for our own folder.

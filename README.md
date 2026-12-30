@@ -47,6 +47,20 @@ export PATH="$HOME/.local/bin:$PATH"
 
 如果 PowerShell 阻擋了指令碼，可用 `Get-ExecutionPolicy -List` 查看[執行原則](https://learn.microsoft.com/zh-tw/powershell/module/microsoft.powershell.core/about/about_execution_policies)。請遵循組織的設定。
 
+### 安裝時選擇 gp 別名
+
+兩個安裝程式都會詢問是否啟用 `gp`。輸入 `y` 後，就能用 `gp README.md` 代替 `getpath README.md`。**直接按 Enter 或未連接互動式終端機時，會保留現有設定。**
+
+- Shell 版在安裝目錄建立指向 `getpath` 的 `gp`，不會覆寫同名檔案。請先執行 `type gp` 確認。有些 Shell 外掛把 `gp` 設成 `git push`，其優先順序高於安裝目錄中的指令。
+- PowerShell 的 [gp 原本指向 Get-ItemProperty](https://learn.microsoft.com/zh-tw/powershell/module/microsoft.powershell.management/get-itemproperty)。同意後，安裝程式會在目前工作階段及 `$PROFILE.CurrentUserAllHosts` 設定別名。之後請用完整的 `Get-ItemProperty` 指令讀取屬性。若 `gp` 已指向其他自訂指令，安裝程式會保留它。
+
+在自動化腳本中可直接指定是否安裝別名，省略互動提示。
+
+| 環境 | 安裝 gp | 保留現有設定 |
+| --- | --- | --- |
+| Shell | `sh install.sh --with-gp` | `sh install.sh --no-gp` |
+| PowerShell | `.\install.ps1 -WithGp` | `.\install.ps1 -NoGp` |
+
 * * *
 
 ## 使用方式
@@ -97,12 +111,10 @@ Linux 可用 `echo "$XDG_SESSION_TYPE"` 確認桌面類型。Ubuntu 和 Debian �
 | macOS、Linux、WSL、Git Bash | `sh install.sh --uninstall` |
 | Windows PowerShell | `.\install.ps1 -Uninstall` |
 
-若安裝時指定了目錄，移除時也要傳入相同的 `--bin-dir` 或 `-InstallDir`。
+若安裝時指定了目錄，移除時也要傳入相同的 `--bin-dir` 或 `-InstallDir`。請在原本的 PowerShell 版本執行移除，讓安裝程式一併清除它加入的 `gp` 設定。
 
 * * *
 
 ## 測試
 
-在專案根目錄執行 `sh tests/test.sh` 或 `pwsh -NoProfile -File ./tests/test.ps1`。這兩組測試會使用暫存目錄並模擬剪貼簿，保留你原本複製的內容。
-
-[跨平台測試](https://github.com/doggy8088/getpath/actions/workflows/test.yml)可在 GitHub Actions 手動執行，會在 macOS、Linux 和 Windows 上檢查安裝與實際貼回的文字。
+開啟 GitHub Actions 的[跨平台測試](https://github.com/doggy8088/getpath/actions/workflows/test.yml)，選擇 **Run workflow**。測試在 GitHub 提供的隔離環境執行，涵蓋參數、特殊檔名、安裝提示、別名衝突、更新、移除與實際貼回的文字。

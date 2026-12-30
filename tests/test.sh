@@ -1,5 +1,6 @@
 #!/bin/sh
 set -eu
+exec </dev/null
 unset CDPATH WAYLAND_DISPLAY DISPLAY XDG_SESSION_TYPE WSL_DISTRO_NAME WSL_INTEROP
 root=$(cd -P "$(dirname "$0")/.." && pwd -P)
 tmp=$(mktemp -d)
@@ -121,6 +122,7 @@ export HOME="$base/test home"
 installer=$root/install.sh
 dest=$HOME/.local/bin/getpath
 sh "$installer"
+test ! -e "$HOME/.local/bin/gp"
 sh "$installer"
 test -x "$dest"
 "$dest" -n "$file" >installed-out
@@ -132,10 +134,23 @@ if sh "$installer" 2>err || sh "$installer" --uninstall 2>err; then exit 1; fi
 printf '%s' unrelated | cmp - "$dest"
 sh "$installer" --force
 cmp "$root/getpath" "$dest"
-sh "$installer" --bin-dir "$base/tools"
+sh "$installer" --bin-dir "$base/tools" --with-gp
+sh "$installer" --bin-dir "$base/tools" --with-gp
+sh "$installer" --bin-dir "$base/tools" --no-gp
 test -x tools/getpath
+test "$(readlink tools/gp)" = getpath
+tools/gp -n "$file" >gp-out
+cmp installed-out gp-out
 sh "$installer" --bin-dir "$base/tools" --uninstall
 test ! -e tools/getpath
+test ! -L tools/gp
+printf '%s' 'other command' >tools/gp
+if sh "$installer" --bin-dir "$base/tools" --with-gp --force 2>err; then exit 1; fi
+sh "$installer" --bin-dir "$base/tools" --no-gp
+sh "$installer" --bin-dir "$base/tools" --uninstall
+printf '%s' 'other command' | cmp - tools/gp
+if sh "$installer" --with-gp --no-gp 2>err; then exit 1; fi
+if sh "$installer" --uninstall --no-gp 2>err; then exit 1; fi
 ln -s "$dest" tools/getpath
 if sh "$installer" --bin-dir "$base/tools" --force 2>err; then exit 1; fi
 test -L tools/getpath
